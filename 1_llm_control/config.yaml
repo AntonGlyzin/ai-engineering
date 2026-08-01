@@ -1,0 +1,22 @@
+models:
+  yandex_local:
+    name: "yandex/yandexgpt-5-lite-instruct"
+    type: "local"
+    device: "cuda"
+    params:
+      max_new_tokens: 256
+      temperature: 0.1
+      top_p: 0.8
+      do_sample: false
+    cost_per_1k_tokens: 0.0
+
+  qwen_local:
+    name: "Qwen/Qwen1.5-1.8B-Chat"
+    type: "local"
+    device: "cuda"
+    params:
+      max_new_tokens: 256
+      temperature: 0.1
+      top_p: 0.8
+      do_sample: false
+    cost_per_1k_tokens: 0.0

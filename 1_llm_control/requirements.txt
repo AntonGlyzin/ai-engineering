@@ -1,0 +1,7 @@
+fastapi
+pydantic
+python-multipart
+aiofiles
+pyyaml
+openai
+python-dotenv

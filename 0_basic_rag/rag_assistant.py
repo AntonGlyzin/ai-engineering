@@ -52,7 +52,6 @@ class RAGAssistant:
             model_kwargs={"device": "cpu"},
             encode_kwargs={"normalize_embeddings": True}
         )
-        
         # Загружаем и обрабатываем документ
         loader = TextLoader(document_path, encoding="utf-8")
         docs = loader.load()
@@ -63,18 +62,14 @@ class RAGAssistant:
         )
         self.chunks = splitter.split_documents(docs)
         self.chunk_texts = [c.page_content for c in self.chunks]
-        
         # Преобразуем чанки в формат Document для LangChain
         docs = [Document(page_content=text) for text in self.chunk_texts]
-        
         # Создаем BM25 ретривер (ключевой поиск)
         self.bm25_retriever = BM25Retriever.from_documents(docs)
         self.bm25_retriever.k = 4
-        
         # Создаем векторное хранилище FAISS
         self.vectorstore = FAISS.from_documents(docs, self.embedding_model)
         self.vector_retriever = self.vectorstore.as_retriever(search_kwargs={"k": 4})
-        
         # Создаем EnsembleRetriever (гибридный поиск)
         self.ensemble_retriever = EnsembleRetriever(
             retrievers=[self.bm25_retriever, self.vector_retriever],
@@ -93,18 +88,14 @@ class RAGAssistant:
             list: список найденных чанков с метаданными
         """
         docs = self.ensemble_retriever.invoke(query)
-        
         # Ограничиваем количество результатов
         docs = docs[:k]
-        
-        results = []
-        for doc in docs:
-            results.append({
+        return [
+            {
                 "text": doc.page_content,
                 "metadata": doc.metadata if hasattr(doc, 'metadata') else {}
-            })
-        
-        return results
+            } for doc in docs
+        ]
     
     def ask(self, query, k=3):
         """
@@ -120,16 +111,13 @@ class RAGAssistant:
         """
         # Ищем релевантные чанки
         context_chunks = self.search(query, k=k)
-        
         if not context_chunks:
             return {
                 "answer": "Не удалось найти релевантную информацию.",
                 "sources": []
             }
-        
         # Формируем контекст
         context = "\n\n".join([chunk['text'] for chunk in context_chunks])
-        
         # Формируем промпт для Qwen
         messages = [
             {
@@ -142,17 +130,14 @@ class RAGAssistant:
                 "content": f"Контекст:\n{context}\n\nВопрос: {query}\n\nОтвет:"
             }
         ]
-        
         # Применяем chat template
         text = self.tokenizer.apply_chat_template(
             messages,
             tokenize=False,
             add_generation_prompt=True
         )
-        
         # Токенизируем
         inputs = self.tokenizer([text], return_tensors="pt")
-        
         # Генерируем ответ
         with torch.no_grad():
             outputs = self.model.generate(
@@ -163,13 +148,11 @@ class RAGAssistant:
                 top_p=0.8,
                 pad_token_id=self.tokenizer.eos_token_id
             )
-        
         # Декодируем ответ
         response = self.tokenizer.decode(
             outputs[0][len(inputs.input_ids[0]):],
             skip_special_tokens=True
         )
-        
         return {
             "answer": response.strip(),
             "sources": context_chunks
@@ -179,21 +162,17 @@ class RAGAssistant:
 if __name__ == "__main__":
     # Создаем тестовый документ если его нет
     doc_path = Path(__file__).parent.joinpath("document.txt")
-    
     # Инициализация
     assistant = RAGAssistant(doc_path)
-    
     # Тестовые запросы
     queries = [
         "Какими языками программирования владеет Иван?",
         "Где работал Иван?",
         "Какой опыт у Ивана?",
     ]
-    
     for query in queries:
         print(f"\n{'='*60}")
         # Получаем ответ
         result = assistant.ask(query)
         print(f"\nОтвет: {result['answer']}")
-    
     print("\nТестирование завершено!")
