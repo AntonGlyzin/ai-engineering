@@ -1,0 +1,20 @@
+# Docker Compose для сервиса (ОПЦИОНАЛЬНО).
+#
+# ЗАЧЕМ: одной командой `docker compose up` поднять сервис.
+#
+# ВАЖНО: модель (llama-server) мы НЕ заворачиваем в контейнер — она уже работает на
+# хосте и использует GPU. Контейнер ходит к ней через host.docker.internal.
+#
+# Запуск:  docker compose up --build
+# Сервис:  http://127.0.0.1:8000  (метрики: /metrics, статистика: /stats)
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - LLAMA_SERVER_URL=http://host.docker.internal:8080/v1
+    # На Linux host.docker.internal нужно объявить явно:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

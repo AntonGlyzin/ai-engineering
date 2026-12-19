@@ -1,7 +1,4 @@
-fastapi
-pydantic
-python-multipart
-aiofiles
-pyyaml
-openai
-python-dotenv
+# Зависимости вынесены в ЕДИНЫЙ файл в корне репозитория.
+# Установить один раз из корня:   pip install -r requirements.txt
+# Или из папки модуля:            pip install -r ..\requirements.txt
+# Обычно ставить ничего не нужно — это делает скрипт .\install.ps1 автоматически.

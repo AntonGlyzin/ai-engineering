@@ -15,6 +15,9 @@ downloads/
 eggs/
 .eggs/
 models/
+hf_cache/
+tools/
+*.gguf
 lib/
 lib64/
 parts/
@@ -217,3 +220,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Проект «ai-engineering» ---
+# Сгенерированный датасет модуля 5 (создаётся build_dataset.py)
+5_optimization/dataset.jsonl

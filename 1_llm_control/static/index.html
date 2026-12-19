@@ -112,8 +112,8 @@
         <div class="controls">
             <label>Модель:
                 <select id="modelSelect" class="model-selector">
-                    <option value="qwen_local">Qwen/Qwen1.5-1.8B-Chat</option>
-                    <option value="yandex_local">yandex/yandexgpt-5-lite-instruct</option>
+                    <option value="qwen3b">qwen2.5-3b-instruct (порт 8080)</option>
+                    <option value="qwen15b">qwen2.5-1.5b-instruct (порт 8081)</option>
                 </select>
             </label>
             <label>Температура:
@@ -131,7 +131,7 @@
             <button id="sendBtn">Отправить</button>
         </div>
         
-        <div class="cost-info" id="costInfo">💡 Общая стоимость: $0.0000</div>
+        <div class="cost-info" id="costInfo">💡 Локальная модель: стоимость $0. Токенов: 0</div>
     </div>
 
     <script>
@@ -209,9 +209,11 @@
                 }
                 
                 // Обновляем стоимость
-                if (data.cost !== undefined) {
-                    totalCost += data.cost;
-                    costInfo.textContent = `💡 Общая стоимость: $${totalCost.toFixed(6)} | Последний запрос: $${data.cost.toFixed(6)}`;
+                if (data.tokens !== undefined) {
+                    totalCost += data.cost || 0;
+                    const t = data.tokens || {};
+                    costInfo.textContent =
+                        `💡 Локально: $${totalCost.toFixed(6)} | токенов: вход ${t.input || 0}, выход ${t.output || 0}`;
                 }
                 
             } catch (error) {

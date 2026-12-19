@@ -1,44 +1,75 @@
+"""
+Модуль 1. Веб-API над локальным RAG-ассистентом (FastAPI).
+
+ИДЕЯ: обернуть ассистента в HTTP-сервис. Так его можно открыть в браузере,
+дёрнуть из другого скрипта или показать другу. Модель всё так же считает
+llama-server на GPU — FastAPI лишь принимает запросы и возвращает ответы.
+"""
+
 import os
+from pathlib import Path
+from typing import Any, Dict, Optional
+
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
-from typing import Optional, Dict, Any
-from pathlib import Path
 import uvicorn
 
-# Настройка кэширования
-CACHE_DIR = Path(__file__).parent / "hf_cache"
+# Кэш моделей HuggingFace (эмбеддинги) кладём рядом с репозиторием,
+# чтобы не засорять системный диск. Делаем это ДО импорта rag_assistant.
+CACHE_DIR = Path(__file__).parent.parent / "models"
 CACHE_DIR.mkdir(exist_ok=True)
-os.environ["HF_HOME"] = str(CACHE_DIR)
-os.environ["TRANSFORMERS_CACHE"] = str(CACHE_DIR)
-os.environ["SENTENCE_TRANSFORMERS_HOME"] = str(CACHE_DIR)
+os.environ.setdefault("HF_HOME", str(CACHE_DIR))
+os.environ.setdefault("SENTENCE_TRANSFORMERS_HOME", str(CACHE_DIR))
 
-from rag_assistant import create_assistant_from_config
+from rag_assistant import create_assistant_from_config  # noqa: E402
 
 config_path = Path(__file__).parent / "config.yaml"
+document_path = Path(__file__).parent / "document.txt"
 
+# Имя профиля по умолчанию (должно быть в config.yaml).
+DEFAULT_MODEL = "qwen3b"
 
-# Инициализация приложения
 app = FastAPI(title="RAG Assistant API", version="1.0")
 
-# Статика
-app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
+# Отдаём статику (веб-страница чата).
+app.mount(
+    "/static",
+    StaticFiles(directory=str(Path(__file__).parent / "static")),
+    name="static",
+)
 
-# Создаём ассистента
+# Кэш ассистентов по имени профиля.
+# ЗАЧЕМ: создание ассистента (загрузка эмбеддингов + построение индекса) — дорого.
+# Держим готовые объекты в памяти и переиспользуем между запросами.
+_assistants: Dict[str, Any] = {}
+
+
+def get_assistant(model_name: str):
+    """Вернуть (создать при первом обращении) ассистента для профиля."""
+    if model_name not in _assistants:
+        _assistants[model_name] = create_assistant_from_config(
+            document_path=str(document_path),
+            model_name=model_name,
+            config_path=str(config_path),
+        )
+    return _assistants[model_name]
+
+
+# Создаём ассистента по умолчанию при старте сервера.
+# ВАЖНО: это НЕ подключение к модели — ChatOpenAI соединяется лениво, при первом
+# запросе. Поэтому сервер поднимется, даже если llama-server ещё не запущен.
 try:
-    assistant = create_assistant_from_config(
-        document_path=Path(__file__).parent / "document.txt",
-        model_name="qwen_local", 
-        config_path=config_path
-    )
-    print("✅ Ассистент готов")
-except Exception as e:
-    print(f"❌ Ошибка инициализации: {e}")
+    assistant = get_assistant(DEFAULT_MODEL)
+    print(f"Ассистент готов (профиль: {DEFAULT_MODEL})")
+except Exception as e:  # noqa: BLE001
+    print(f"Ошибка инициализации: {e}")
     assistant = None
 
 
-# Модели данных
+# ---------- Схемы запроса/ответа ----------
+
 class QueryRequest(BaseModel):
     query: str
     k: int = 3
@@ -55,38 +86,34 @@ class QueryResponse(BaseModel):
     model: str
 
 
+# ---------- Эндпоинты ----------
+
 @app.get("/", response_class=HTMLResponse)
 async def root():
-    """Главная страница"""
-    with open(str(Path(__file__).parent / 'static' / "index.html"), "r", encoding="utf-8") as f:
-        return f.read()
+    """Отдаём страницу чата."""
+    html = Path(__file__).parent / "static" / "index.html"
+    return html.read_text(encoding="utf-8")
 
 
 @app.get("/health")
 async def health():
-    """Проверка здоровья сервиса"""
+    """Проверка живости сервиса."""
     return {"status": "ok", "assistant_ready": assistant is not None}
 
 
 @app.post("/ask", response_model=QueryResponse)
 async def ask(request: QueryRequest):
-    """Обработка вопроса"""
-    if assistant is None:
-        raise HTTPException(status_code=503, detail="Ассистент не инициализирован")
-    # Используем модель из запроса, если передана
-    if request.model and request.model != assistant.config_model:
-        # Пересоздаём ассистент с другой моделью
-        new_assistant = create_assistant_from_config(
-            document_path=Path(__file__).parent / "document.txt",
-            model_name=request.model,
-            config_path=config_path
-        )
-        result = new_assistant.ask(request.query, request.k, request.params)
-        result["model"] = request.model
-        return QueryResponse(**result)
-    # Используем ассистент по умолчанию
-    result = assistant.ask(request.query, request.k, request.params)
-    result["model"] = assistant.model_name
+    """Обработка вопроса: поиск по документу + генерация локальной моделью."""
+    model_name = request.model or DEFAULT_MODEL
+
+    try:
+        asst = get_assistant(model_name)
+    except KeyError as e:
+        # Профиля нет в конфиге — это ошибка клиента (400), а не сервера (500).
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+    result = asst.ask(request.query, k=request.k, override_params=request.params)
+    result["model"] = model_name
     return QueryResponse(**result)
 
 

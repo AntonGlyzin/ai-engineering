@@ -1,22 +1,30 @@
-models:
-  yandex_local:
-    name: "yandex/yandexgpt-5-lite-instruct"
-    type: "local"
-    device: "cuda"
-    params:
-      max_new_tokens: 256
-      temperature: 0.1
-      top_p: 0.8
-      do_sample: false
-    cost_per_1k_tokens: 0.0
+# Профили локальных моделей для модуля 1.
+#
+# ИДЕЯ: каждая запись описывает, ГДЕ взять модель (base_url) и КАК её вызывать (params).
+# Модель при этом считает отдельный процесс llama-server на GPU (Vulkan).
+#
+# Чтобы «переключить модель», запусти ещё один llama-server на другом порту
+# и добавь его сюда. Никакого облака и API-ключей не требуется.
+#
+# Запуск сервера (пример):
+#   ..\tools\llama.cpp\llama-server.exe -m ..\models\qwen2.5-3b-instruct-q4_k_m.gguf -ngl 99 -c 4096 --port 8080
 
-  qwen_local:
-    name: "Qwen/Qwen1.5-1.8B-Chat"
-    type: "local"
-    device: "cuda"
+models:
+  # Основная модель курса: Qwen2.5-3B-Instruct, квант Q4_K_M (~1.9 ГБ).
+  qwen3b:
+    name: "qwen2.5-3b-instruct"      # «ярлык» модели (llama-server принимает любой)
+    base_url: "http://127.0.0.1:8080/v1"
     params:
-      max_new_tokens: 256
+      temperature: 0.1   # почти детерминированно — для фактов
+      top_p: 0.8
+      max_tokens: 256
+
+  # Более лёгкая и быстрая модель — для сравнения скорости и качества.
+  # Запусти её отдельным сервером на порту 8081.
+  qwen15b:
+    name: "qwen2.5-1.5b-instruct"
+    base_url: "http://127.0.0.1:8081/v1"
+    params:
       temperature: 0.1
       top_p: 0.8
-      do_sample: false
-    cost_per_1k_tokens: 0.0
+      max_tokens: 256
