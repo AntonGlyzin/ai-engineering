@@ -94,7 +94,9 @@ class CustomE5Embeddings(HuggingFaceEmbeddings):
 class RAGAssistant:
     """RAG-ассистент: поиск по документу + генерация ответа локальной моделью."""
 
-    def __init__(self, document_path, chunk_size=500, chunk_overlap=100, k=3):
+    # k=4 — эмпирически подобранное значение для нашего резюме: при k=3
+    # вопрос «Где работал Иван?» не получал чанк с опытом работы.
+    def __init__(self, document_path, chunk_size=500, chunk_overlap=100, k=4):
         # 1) Подключаемся к локальной модели (это НЕ загрузка модели — она уже запущена).
         self._init_llm()
 
@@ -195,10 +197,13 @@ class RAGAssistant:
         self.vectorstore = FAISS.from_documents(self.docs, self.embedding_model)
         self.vector_retriever = self.vectorstore.as_retriever(search_kwargs={"k": 4})
 
-        # Гибрид: складываем результаты обоих с равными весами.
+        # Гибрид: складываем результаты обоих поисковиков.
+        # Чуть больше веса смыслу (0.7), чем ключевым словам (0.3): на нашем
+        # резюме равные веса поднимали в топ лишние чанки с контактами.
+        # Это не догма — поменяй веса в эксперименте и сравни выдачу.
         self.ensemble_retriever = EnsembleRetriever(
             retrievers=[self.bm25_retriever, self.vector_retriever],
-            weights=[0.5, 0.5],
+            weights=[0.3, 0.7],
         )
 
     def search(self, query, k=3):
@@ -267,6 +272,11 @@ if __name__ == "__main__":
         print(f"Вопрос: {query}")
         result = assistant.ask(query)
         print(f"\nОтвет: {result['answer']}")
-        print(f"\nИсточников найдено: {len(result['sources'])}")
+        print(f"\nИсточники (top-{len(result['sources'])}):")
+        # Показываем, НА КАКОМ тексте основан ответ. Без этого RAG — чёрный ящик:
+        # если ответ неверный, непонятно, виноват поиск или модель.
+        for i, source in enumerate(result["sources"], 1):
+            preview = " ".join(source["text"].split())[:160]
+            print(f"  [{i}] {preview}…")
 
     print("\nТестирование завершено!")

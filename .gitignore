@@ -223,4 +223,4 @@ __marimo__/
 
 # --- Проект «ai-engineering» ---
 # Сгенерированный датасет модуля 5 (создаётся build_dataset.py)
-5_optimization/dataset.jsonl
+5_optimization/dataset.generated.jsonl

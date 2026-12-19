@@ -119,7 +119,9 @@ class RAGAssistant:
 
         self.ensemble_retriever = EnsembleRetriever(
             retrievers=[self.bm25_retriever, self.vector_retriever],
-            weights=[0.5, 0.5],
+            # Как и в модуле 0: чуть больше веса смыслу. На вопросе «Где работал
+            # Иван?» равные веса поднимали в топ лишние контакты.
+            weights=[0.3, 0.7],
         )
 
     def _init_llm(self):

@@ -40,6 +40,14 @@ def safe_eval(expression: str) -> float:
     def _eval(node):
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
             return node.value
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            # Даже «безопасный» ast-калькулятор можно положить выражением
+            # вида 9**9**9. Ограничиваем показатель степени разумным лимитом.
+            left = _eval(node.left)
+            right = _eval(node.right)
+            if abs(right) > 100:
+                raise ValueError("Слишком большой показатель степени")
+            return left ** right
         if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
             return _OPS[type(node.op)](_eval(node.left), _eval(node.right))
         if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:

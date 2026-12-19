@@ -72,7 +72,7 @@ except Exception as e:  # noqa: BLE001
 
 class QueryRequest(BaseModel):
     query: str
-    k: int = 3
+    k: int = 4
     model: Optional[str] = None
     params: Optional[Dict[str, Any]] = None
 
@@ -102,8 +102,14 @@ async def health():
 
 
 @app.post("/ask", response_model=QueryResponse)
-async def ask(request: QueryRequest):
-    """Обработка вопроса: поиск по документу + генерация локальной моделью."""
+def ask(request: QueryRequest):
+    """
+    Обработка вопроса: поиск по документу + генерация локальной моделью.
+
+    Это обычная (синхронная) функция, а не `async def`: внутри вызывается
+    блокирующий HTTP-запрос к llama-server. FastAPI выполнит её в пуле
+    потоков, поэтому /health и другие запросы не будут ждать генерацию.
+    """
     model_name = request.model or DEFAULT_MODEL
 
     try:
@@ -112,7 +118,12 @@ async def ask(request: QueryRequest):
         # Профиля нет в конфиге — это ошибка клиента (400), а не сервера (500).
         raise HTTPException(status_code=400, detail=str(e)) from e
 
-    result = asst.ask(request.query, k=request.k, override_params=request.params)
+    try:
+        result = asst.ask(request.query, k=request.k, override_params=request.params)
+    except Exception as e:  # noqa: BLE001
+        # Модель не запущена / профиль недоступен — отдаём 503 и понятный текст,
+        # а не голый 500. Веб-чат покажет detail пользователю.
+        raise HTTPException(status_code=503, detail=str(e)) from e
     result["model"] = model_name
     return QueryResponse(**result)
 

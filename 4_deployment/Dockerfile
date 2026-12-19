@@ -18,6 +18,10 @@ COPY . .
 # Порт сервиса.
 EXPOSE 8000
 
+# Кэш Hugging Face (эмбеддинги). В docker-compose.yml он подключён как том,
+# чтобы модель не скачивалась заново при каждом пересоздании контейнера.
+ENV HF_HOME=/app/hf_cache
+
 # Модель (llama-server) живёт ВНЕ контейнера — на хосте. Адрес передаём через окружение.
 ENV LLAMA_SERVER_URL=http://host.docker.internal:8080/v1
 

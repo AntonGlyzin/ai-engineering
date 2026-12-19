@@ -1,4 +1,4 @@
-﻿<#
+<#
   install.ps1 — установка окружения курса «Локальные LLM на своём ПК».
 
   Что делает (идемпотентно — можно запускать повторно):
@@ -8,9 +8,11 @@
     4. Скачивает модель Qwen2.5-3B-Instruct (GGUF, квант Q4_K_M, ~2 ГБ).
 
   Примеры запуска:
-    .\install.ps1
-    .\install.ps1 -SkipModel                                  # без модели
-    .\install.ps1 -ModelFile qwen2.5-1.5b-instruct-q4_k_m.gguf
+     .\install.ps1
+     .\install.ps1 -SkipModel                                  # без модели
+     # лёгкая модель для профиля qwen15b из модуля 1 (нужен ещё -ModelRepo):
+     .\install.ps1 -ModelRepo Qwen/Qwen2.5-1.5B-Instruct-GGUF `
+                   -ModelFile qwen2.5-1.5b-instruct-q4_k_m.gguf
 #>
 param(
     [string]$ModelRepo = "Qwen/Qwen2.5-3B-Instruct-GGUF",

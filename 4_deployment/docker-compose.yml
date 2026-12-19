@@ -15,6 +15,12 @@ services:
       - "8000:8000"
     environment:
       - LLAMA_SERVER_URL=http://host.docker.internal:8080/v1
+      - HF_HOME=/app/hf_cache
+    volumes:
+      - hf_cache:/app/hf_cache
     # На Linux host.docker.internal нужно объявить явно:
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+volumes:
+  hf_cache:

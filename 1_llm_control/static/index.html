@@ -102,6 +102,8 @@
             border-top: 1px dashed #eee;
             padding-top: 4px;
         }
+        .sources summary { cursor: pointer; }
+        .source-item { white-space: pre-wrap; margin-top: 6px; line-height: 1.35; }
     </style>
 </head>
 <body>
@@ -113,7 +115,7 @@
             <label>Модель:
                 <select id="modelSelect" class="model-selector">
                     <option value="qwen3b">qwen2.5-3b-instruct (порт 8080)</option>
-                    <option value="qwen15b">qwen2.5-1.5b-instruct (порт 8081)</option>
+                    <option value="qwen15b">qwen2.5-1.5b-instruct (порт 8081 — нужна отдельная загрузка)</option>
                 </select>
             </label>
             <label>Температура:
@@ -184,7 +186,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         query: query,
-                        k: 3,
+                        k: 4,
                         model: modelSelect.value,
                         params: {
                             temperature: parseFloat(temperatureInput.value) || 0.1,
@@ -193,19 +195,41 @@
                     })
                 });
                 
-                const data = await response.json();
+                // Сначала читаем ответ как текст: при ошибке сервер может вернуть
+                // не JSON, а строку. Без этой проверки браузер показал бы
+                // невнятное "Unexpected token" вместо понятной причины.
+                const raw = await response.text();
+                let data = {};
+                try { data = JSON.parse(raw); } catch (_) { data = { detail: raw }; }
                 removeLoading();
+
+                if (!response.ok) {
+                    const detail = typeof data.detail === 'string'
+                        ? data.detail
+                        : JSON.stringify(data.detail || data);
+                    addMessage(`❌ Ошибка сервера (${response.status}): ${detail}`);
+                    return;
+                }
                 
                 // Ответ ассистента
                 let answerText = data.answer || 'Нет ответа';
                 addMessage(answerText);
                 
-                // Информация об источниках
+                // Источники: показываем не только число, но и сами тексты чанков —
+                // так можно проверить, на чём основан ответ.
                 if (data.sources && data.sources.length > 0) {
-                    const sourcesDiv = document.createElement('div');
-                    sourcesDiv.className = 'sources';
-                    sourcesDiv.textContent = `📚 Источники: ${data.sources.length} чанков`;
-                    messagesDiv.appendChild(sourcesDiv);
+                    const details = document.createElement('details');
+                    details.className = 'sources';
+                    const summary = document.createElement('summary');
+                    summary.textContent = `📚 Источники: ${data.sources.length} чанков (нажми, чтобы посмотреть)`;
+                    details.appendChild(summary);
+                    data.sources.forEach((src, idx) => {
+                        const item = document.createElement('div');
+                        item.className = 'source-item';
+                        item.textContent = `${idx + 1}. ${src.text}`;
+                        details.appendChild(item);
+                    });
+                    messagesDiv.appendChild(details);
                 }
                 
                 // Обновляем стоимость

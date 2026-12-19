@@ -114,8 +114,14 @@ class FinalAssistant:
         ).as_retriever(search_kwargs={"k": 6})
         self.retriever = EnsembleRetriever(retrievers=[bm25, vec], weights=[0.5, 0.5])
 
-    def search(self, query: str, k: int = 4):
-        """Публичный поиск — используется и инструментом, и оценкой."""
+    def search(self, query: str, k: int = 6):
+        """
+        Публичный поиск — используется и инструментом, и оценкой.
+
+        k=6 (а не 4): на нашем golden set при k=4 вопрос «Сколько стоит тариф
+        Business?» промахивался — нужный чанк pricing.md оказывался на 6-м месте.
+        Это честный пример того, что «больше контекста» иногда спасает ответ.
+        """
         docs = self.retriever.invoke(query)[:k]
         return [{"text": d.page_content, "source": Path(d.metadata.get("source", "")).name}
                 for d in docs]
@@ -129,7 +135,7 @@ class FinalAssistant:
         def search_documents(query: str) -> str:
             """Ищет информацию в базе документов компании «ЛокальТех».
             Используй для вопросов про тарифы, гарантию, возврат, требования к железу."""
-            results = retriever_search(query, k=4)
+            results = retriever_search(query, k=6)
             if not results:
                 return "Ничего не найдено."
             return "\n\n".join(f"[{r['source']}] {r['text']}" for r in results)

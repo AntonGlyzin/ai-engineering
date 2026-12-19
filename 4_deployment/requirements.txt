@@ -1,4 +1,15 @@
-# Зависимости вынесены в ЕДИНЫЙ файл в корне репозитория.
-# Установить один раз из корня:   pip install -r requirements.txt
-# Или из папки модуля:            pip install -r ..\requirements.txt
-# Обычно ставить ничего не нужно — это делает скрипт .\install.ps1 автоматически.
+# Зависимости для Docker-образа модуля 4.
+# Dockerfile копирует ИМЕННО этот файл (контекст сборки — папка 4_deployment).
+#
+# Для локального запуска отдельно ставить не нужно: всё уже есть в общем
+# окружении курса (../requirements.txt, ставится install.ps1).
+fastapi
+uvicorn
+langchain-community
+langchain-classic
+langchain-openai
+langchain-text-splitters
+sentence-transformers
+faiss-cpu
+# torch нужен для эмбеддингов (считаются на CPU); саму LLM считает llama.cpp.
+torch
